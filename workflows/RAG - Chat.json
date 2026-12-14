@@ -1,0 +1,415 @@
+{
+  "name": "RAG - Chat",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "authentication": "n8nUserAuth",
+        "initialMessages": "Hi there! 👋\nMy name is Cinthya. How can I assist you today?",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b438a175-70f4-4b96-98e0-8b6183f17b85",
+      "name": "When chat message received",
+      "webhookId": "9712e14d-c6fb-4d7e-a201-98d7ac9e17aa"
+    },
+    {
+      "parameters": {
+        "inputText": "={{ $json.chatInput }}",
+        "categories": {
+          "categories": [
+            {
+              "category": "en_tema",
+              "description": "Cualquier pregunta sobre datos, data science, estadística, machine learning, inteligencia artificial, modelos, algoritmos, Python o análisis de datos. Ejemplos: ¿qué es el overfitting?, ¿cómo funciona una regresión lineal?, ¿qué es aprendizaje supervisado?"
+            },
+            {
+              "category": "fuera_de_tema",
+              "description": "Solo preguntas que claramente no tienen relación con datos ni tecnología: cocina, deportes, clima, saludos, temas personales"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textClassifier",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "a4573cfc-9ed0-4ac7-9130-9c90e9887f80",
+      "name": "Text Classifier",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        224,
+        192
+      ],
+      "id": "5eb386e5-c8f9-432e-9c94-dbfe344ca592",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "ScsFAmg5e0YoWJaz",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e35067e4-82ac-47cd-a6ad-7d8cf7e9fe0f",
+              "name": "output",
+              "value": "Solo respondo preguntas sobre Data Science",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        576,
+        96
+      ],
+      "id": "e425ea5e-7c57-40db-894b-4f951442964f",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        560,
+        -64
+      ],
+      "id": "d4276cc5-d1cd-426f-a8b7-65ff4920af13",
+      "name": "Embeddings Ollama1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "ScsFAmg5e0YoWJaz",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const UMBRAL_DISTANCIA = 0.30;\nconst LARGO_MINIMO = 100;\nconst pregunta = $('When chat message received').first().json.chatInput;\n\nconst items = $input.all().filter(it =>\n  it.json.score <= UMBRAL_DISTANCIA &&\n  it.json.document.pageContent.length >= LARGO_MINIMO\n);\n\nif (items.length === 0) {\n  return [{ json: { contexto: '', fuentes: '', pregunta } }];\n}\n\nconst contexto = items\n  .map((it, i) => `[${i + 1}] (${it.json.document.metadata.archivo})\\n${it.json.document.pageContent}`)\n  .join('\\n\\n');\n\nconst fuentes = [...new Map(items.map(it => {\n  const m = it.json.document.metadata;\n  const pagina = m.loc?.pageNumber ? `, pág. ${m.loc.pageNumber}` : '';\n  return [`${m.archivo}${pagina}`, `${m.archivo}${pagina}: ${m.link}`];\n})).values()].join('\\n');\nconst lista = items.map((it, i) => {\n  const m = it.json.document.metadata;\n  return { n: i + 1, archivo: m.archivo, pagina: m.loc?.pageNumber, link: m.link };\n});\nreturn [{ json: { contexto, fuentes, pregunta, lista } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        -272
+      ],
+      "id": "87dc546b-1d6b-419b-9961-cd6873b4976f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Respondé solo con base en el contexto. Si la respuesta no está, respondé exactamente: \"No está en los documentos\".\n\nContexto:\n{{ $json.contexto }}\n\nPregunta: {{ $json.pregunta }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1152,
+        -272
+      ],
+      "id": "684ba118-b3e8-4e06-a405-ac9ba975f1f5",
+      "name": "Basic LLM Chain",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:3b",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1152,
+        -80
+      ],
+      "id": "eb9515ca-d4de-494a-b6a3-4c6bebb13b2a",
+      "name": "Ollama Chat Model2",
+      "credentials": {
+        "ollamaApi": {
+          "id": "ScsFAmg5e0YoWJaz",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3cf0bd9b-93f4-404d-8120-eeedc41cf9cc",
+              "name": "output",
+              "value": "={{ $json.text.includes(\"No está en los documentos\")\n   ? $json.text\n   : `${$json.text}\n\nFuentes:\n${$json.fuentes}` }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1904,
+        -272
+      ],
+      "id": "d9106fda-83e0-4dc0-80b4-6464752a4868",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "tableName": "rag_documentos",
+        "prompt": "={{ $('When chat message received').item.json.chatInput }}",
+        "topK": 8,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.4,
+      "position": [
+        560,
+        -272
+      ],
+      "id": "472d16d2-228c-480f-b42c-ccbd06c33045",
+      "name": "Postgres PGVector Store",
+      "credentials": {
+        "postgres": {
+          "id": "cBxxKHuvpqZoEjQd",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:3b",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmOllama",
+      "typeVersion": 1,
+      "position": [
+        1472,
+        -64
+      ],
+      "id": "f1883cd5-e524-43d1-9abe-e1e18d57c737",
+      "name": "Ollama Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "ScsFAmg5e0YoWJaz",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Respuesta:\n{{ $json.text }}\n\nFragmentos:\n{{ $('Code in JavaScript').item.json.contexto }}\n\n¿Qué números de fragmento contienen la información usada en la respuesta?\nRespondé SOLO con los números separados por comas. Ejemplo: 1,3",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1472,
+        -272
+      ],
+      "id": "954281e6-4e83-47e2-a113-b5b84c8761f9",
+      "name": "identificar_fuentes",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const respuesta = $('Basic LLM Chain').first().json.text;\nconst lista = $('Code in JavaScript').first().json.lista || [];\nconst crudo = $json.text || '';\n\nlet numeros = (crudo.match(/\\d+/g) || [])\n  .map(Number)\n  .filter(n => lista.some(f => f.n === n));\nif (numeros.length === 0 && lista.length) numeros = [1];\n\nconst fuentes = [...new Map(\n  lista\n    .filter(f => numeros.includes(f.n))\n    .map(f => {\n      const pagina = f.pagina ? `, pág. ${f.pagina}` : '';\n      const clave = `${f.archivo}${pagina}`;\n      return [clave, `${clave}: ${f.link}`];\n    })\n).values()].map(f => `- ${f}`).join('\\n');\n\nreturn [{ json: { text: respuesta, fuentes } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -272
+      ],
+      "id": "14ccd574-9eac-476f-8896-c4151194a147",
+      "name": "armar_fuentes"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Text Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Text Classifier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Classifier": {
+      "main": [
+        [
+          {
+            "node": "Postgres PGVector Store",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Postgres PGVector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "identificar_fuentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres PGVector Store": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "identificar_fuentes",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "identificar_fuentes": {
+      "main": [
+        [
+          {
+            "node": "armar_fuentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "armar_fuentes": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "P8kp8AvL8Qz7B5Ta",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "3b75164f-4a35-4831-aa50-8bce4be429b2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f481eb341bc625d9f538840f3ff96a20759a5741c99b8ae2737156a42251aa37"
+  },
+  "nodeGroups": [],
+  "id": "e5KCahwnPV9rsdhI",
+  "tags": []
+}

@@ -1,0 +1,101 @@
+{
+  "name": "Manejo de errores",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b4a05e46-86ec-4938-8c76-09f5e341cda6",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3aa2604c-8384-4eb4-b83f-f4f4215d84d7",
+              "name": "mensaje",
+              "value": "=Falló el workflow: {{ $json.workflow.name }} Nodo: {{ $json.execution.lastNodeExecuted }} Error: {{ $json.execution.error.message }} Ver ejecución: {{ $json.execution.url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "854099cb-9ca8-4fb7-aba7-05f559d8aafb",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "chatId": "TU_CHAT_ID",
+        "text": "={{ $json.mensaje }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "c9cb5d24-053c-49a4-8d9f-62676c5a6acd",
+      "name": "Send a text message",
+      "webhookId": "eb2e1566-9d3e-4caf-a7fd-271df0d874b3",
+      "credentials": {
+        "telegramApi": {
+          "id": "mBLKposLUjYmGZ2x",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e8f7c006-47b8-40ac-98d2-d144cf00bee7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f481eb341bc625d9f538840f3ff96a20759a5741c99b8ae2737156a42251aa37"
+  },
+  "nodeGroups": [],
+  "id": "P8kp8AvL8Qz7B5Ta",
+  "tags": []
+}
